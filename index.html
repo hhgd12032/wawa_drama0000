@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<title>Lumière · 娛樂手札</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#F0EDE6;color:#2A2520;font-family:'Noto Sans TC','PingFang TC',sans-serif;font-size:15px;font-weight:400;-webkit-font-smoothing:antialiased;}
+#root{max-width:640px;margin:0 auto;min-height:100vh;padding-bottom:84px;}
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-thumb{background:#C8C0B4;border-radius:2px;}
+input,textarea,select{
+  background:#FBF9F6;border:1.5px solid #C0B8B0;color:#2A2520;
+  font-family:'Noto Sans TC',sans-serif;font-size:14px;font-weight:400;
+  border-radius:12px;padding:10px 14px;width:100%;outline:none;
+  transition:border-color .18s;-webkit-appearance:none;
+}
+input:focus,textarea:focus,select:focus{border-color:#B09080;}
+input::placeholder,textarea::placeholder{color:#A09088;}
+select option{background:#FBF9F6;}
+button{cursor:pointer;font-family:inherit;font-weight:400;border:none;outline:none;background:none;}
+.tap{transition:opacity .1s,transform .1s;}
+.tap:active{opacity:.55;transform:scale(.96);}
+.num{font-family:'Space Grotesk','Noto Sans TC',sans-serif;}
+</style>
+</head>
+<body><div id="root"></div>
+<script type="text/babel">
+const {useState,useMemo,useEffect,useRef}=React;
+
+/* ── TOKENS ────────────────────────────────────────── */
+const T={
+  bg:       "#F0EDE6",
+  surface:  "#FAFAF7",
+  white:    "#FFFFFF",
+  ink:      "#2A2520",      // strong
+  ink2:     "#4A4540",      // body
+  ink3:     "#706860",      // secondary
+  ink4:     "#9A9088",      // placeholder/hint
+  line:     "#C8C0B8",      // card border
+  lineSoft: "#E0DAD2",
+  bg2:      "#EDE8DF",
+
+  rose:     "#B89088",   roseBg:"#F2ECEA",
+  sage:     "#7A9A88",   sageBg:"#E8F2EC",
+  slate:    "#7888A8",   slateBg:"#E8ECF4",
+  sand:     "#A89070",   sandBg:"#F2EDE4",
+  mauve:    "#9888B0",   mauveBg:"#EEE8F4",
+  olive:    "#889070",   oliveBg:"#EAEDDF",
+
+  catM:{line:"#7888A8",bg:"#EEF1F8",text:"#4A6080"},
+  catD:{line:"#7A9A88",bg:"#E8F2EC",text:"#3A7058"},
+  catE:{line:"#B89088",bg:"#F2ECEA",text:"#906058"},
+  catC:{line:"#9888B0",bg:"#EEE8F4",text:"#705890"},
+};
+const FACE_C=["","#C07068","#A09060","#6A9870","#5878A8","#8868B0"];
+const DSubs=["影集","日劇","韓劇","美劇","實境秀","動漫","紀錄片"];
+const DTC={
+  影集:{l:"#7A9A88",t:"#3A7058"},日劇:{l:"#B89088",t:"#906058"},
+  韓劇:{l:"#9888B0",t:"#705890"},美劇:{l:"#7888A8",t:"#4A6080"},
+  實境秀:{l:"#A89070",t:"#706040"},動漫:{l:"#889070",t:"#506040"},
+  紀錄片:{l:"#88A090",t:"#406050"},
+};
+const catSt=c=>({電影:T.catM,戲劇:T.catD,展覽:T.catE,演唱會:T.catC}[c]||T.catM);
+
+/* ── DATA ──────────────────────────────────────────── */
+const NOW=new Date(),TY=NOW.getFullYear(),TM=NOW.getMonth()+1;
+const ymd=(y,m,d)=>`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+const pm=n=>{const d=new Date(TY,TM-1-n,1);return{y:d.getFullYear(),m:d.getMonth()+1};};
+const INIT={
+  title:"我的娛樂手札",
+  movies:[
+    {id:1,title:"怪物",subtype:"電影",date:ymd(TY,TM,5),rating:5,platform:"電影院",notes:"是枝裕和的敘事太細膩，每個角色都藏著自己的怪物。"},
+    {id:2,title:"Dune: Part Two",subtype:"電影",date:ymd(TY,TM,12),rating:4,platform:"電影院",notes:"視覺奇觀，沙蟲戰超震撼。"},
+    {id:3,title:"腦筋急轉彎 2",subtype:"電影",date:ymd(pm(1).y,pm(1).m,20),rating:4,platform:"線上串流",notes:"焦慮設計太真實了。"},
+    {id:4,title:"可憐的東西",subtype:"電影",date:ymd(pm(2).y,pm(2).m,8),rating:5,platform:"電影院",notes:"Yorgos又一傑作。"},
+  ],
+  dramas:[
+    {id:1,title:"The Bear S3",subtype:"美劇",date:ymd(TY,TM,8),rating:5,notes:"廚房裡的生存戰，剪接快到心跳加速。"},
+    {id:2,title:"黑白大廚",subtype:"實境秀",date:ymd(TY,TM,15),rating:4,notes:"直接想吃韓食。"},
+    {id:3,title:"NANA",subtype:"動漫",date:ymd(pm(1).y,pm(1).m,10),rating:5,notes:"時隔多年重看，依然心碎。"},
+    {id:4,title:"地球脈動 III",subtype:"紀錄片",date:ymd(TY,TM,18),rating:5,notes:"每一幀都是桌布。"},
+    {id:5,title:"光之繼承者",subtype:"韓劇",date:ymd(TY,TM,22),rating:3,notes:"節奏流暢。"},
+  ],
+  exhibitions:[
+    {id:1,title:"草間彌生·無限宇宙",venue:"台北市立美術館",type:"藝術",date:ymd(TY,TM,3),notes:"光點裝置房太夢幻了。"},
+    {id:2,title:"荒野之境",venue:"國立故宮博物院",type:"攝影",date:ymd(pm(1).y,pm(1).m,25),notes:"自然攝影的邊界，令人敬畏。"},
+  ],
+  concerts:[
+    {id:1,title:"陳綺貞 2024 光",venue:"臺北小巨蛋",city:"台北市",date:ymd(TY,TM,18),notes:"最後唱旅行的意義，眼眶紅了。"},
+    {id:2,title:"五月天諾亞方舟",venue:"桃園國際棒球場",city:"桃園市",date:ymd(pm(1).y,pm(1).m,8),notes:"下雨了還繼續唱，超燃。"},
+  ],
+};
+
+/* ── UTILS ─────────────────────────────────────────── */
+const fD=s=>{if(!s)return"";const[y,m,d]=s.split("-");return`${y} · ${+m}月${+d}日`;};
+const fDS=s=>{if(!s)return"";const[,m,d]=s.split("-");return`${+m}月${+d}日`;};
+const fML=(y,m)=>`${y}年 ${m}月`;
+const sM=(s,y,m)=>s?.startsWith(`${y}-${String(m).padStart(2,"0")}`);
+const nid=()=>Date.now()+Math.random();
+const ftm=(items,tf)=>{
+  if(tf==="總覽")return items;
+  if(tf==="本月")return items.filter(i=>sM(i.date,TY,TM));
+  if(typeof tf==="object")return items.filter(i=>sM(i.date,tf.y,tf.m));
+  return items;
+};
+const aF=d=>[
+  ...d.movies.map(i=>({...i,_cat:"電影"})),
+  ...d.dramas.map(i=>({...i,_cat:"戲劇"})),
+  ...d.exhibitions.map(i=>({...i,_cat:"展覽"})),
+  ...d.concerts.map(i=>({...i,_cat:"演唱會"})),
+];
+
+/* ── SVG ICONS ─────────────────────────────────────── */
+const Sv=({s=22,vb="0 0 24 24",sw=1.6,col,ch})=>(
+  <svg width={s} height={s} viewBox={vb} fill="none" stroke={col||"currentColor"} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round">{ch}</svg>
+);
+const IH=({s=22})=><Sv s={s} ch={<path d="M3 12L12 3l9 9v8a1 1 0 01-1 1h-5v-5h-4v5H4a1 1 0 01-1-1v-8z"/>}/>;
+const IFm=({s=22})=><Sv s={s} ch={<><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20M7 6V3M12 6V3M17 6V3"/></>}/>;
+const IDr=({s=22})=><Sv s={s} ch={<><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 20h8M12 17v3"/><path d="M10 10l5 2.5-5 2.5V10z" fill="currentColor" stroke="none"/></>}/>;
+const IGl=({s=22})=><Sv s={s} ch={<><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none"/><polyline points="21 15 16 10 5 21"/></>}/>;
+const IMu=({s=22})=><Sv s={s} ch={<><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></>}/>;
+const ISr=({s=22})=><Sv s={s} ch={<><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></>}/>;
+const ISt=({s=22})=><Sv s={s} ch={<><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="7" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/></>}/>;
+const IPlus=({s=18})=><Sv s={s} sw={2.5} ch={<><line x1="12" y1="4" x2="12" y2="20"/><line x1="4" y1="12" x2="20" y2="12"/></>}/>;
+const IXc=({s=18})=><Sv s={s} sw={2.2} ch={<><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>}/>;
+const IEd=({s=15})=><Sv s={s} ch={<><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4z"/></>}/>;
+const ITr=({s=15})=><Sv s={s} ch={<><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/></>}/>;
+const ICL=({s=16})=><Sv s={s} sw={2} ch={<polyline points="15 18 9 12 15 6"/>}/>;
+const ICR=({s=16})=><Sv s={s} sw={2} ch={<polyline points="9 18 15 12 9 6"/>}/>;
+const ICD=({s=13})=><Sv s={s} sw={2} ch={<polyline points="6 9 12 15 18 9"/>}/>;
+const IPn=({s=14})=><Sv s={s} ch={<><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></>}/>;
+const IDl=({s=16})=><Sv s={s} ch={<><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></>}/>;
+const IUl=({s=16})=><Sv s={s} ch={<><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></>}/>;
+
+/* ── FACE EXPRESSIONS: angry/blank/slight/big/open ─ */
+// Each face drawn in 24×24 viewBox
+const FACES=[null,
+  // 1 angry
+  <g key="a"><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><path d="M8.5 15.5c1-1.2 6-1.2 7 0" stroke="currentColor" strokeWidth={1.4} fill="none" strokeLinecap="round"/><path d="M7 7.5l3 1.5" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round"/><path d="M17 7.5l-3 1.5" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round"/></g>,
+  // 2 blank
+  <g key="b"><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><line x1="8.5" y1="15" x2="15.5" y2="15" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round"/></g>,
+  // 3 slight smile
+  <g key="c"><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><path d="M9 14.5c1.2.9 5 .9 6 0" stroke="currentColor" strokeWidth={1.4} fill="none" strokeLinecap="round"/></g>,
+  // 4 big smile
+  <g key="d"><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><path d="M8 13.5c1.2 2.8 7 2.8 8 0" stroke="currentColor" strokeWidth={1.4} fill="none" strokeLinecap="round"/></g>,
+  // 5 open mouth laugh
+  <g key="e"><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><path d="M8 13c1.5 3.5 8.5 3.5 8 0" stroke="currentColor" strokeWidth={1.4} fill="none" strokeLinecap="round"/><ellipse cx="12" cy="16" rx="2.5" ry="1.5" fill="currentColor" opacity=".25"/></g>,
+];
+const MLABELS=["","怒","無","微笑","開心","大笑"];
+
+function FaceCircle({n,size=30,active=false}){
+  const col=active?FACE_C[n]:"#C0B8B0";
+  const bg=active?FACE_C[n]+"18":"transparent";
+  return(
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={{display:"block"}}>
+      <circle cx="12" cy="12" r="10.5" stroke={col} strokeWidth={active?1.8:1.4} fill={bg}/>
+      {active&&FACES[n]&&<g stroke={col} fill={col} transform="translate(0,1)">{FACES[n]}</g>}
+    </svg>
+  );
+}
+
+function MoodPicker({value=0,onChange}){
+  return(
+    <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
+      {[1,2,3,4,5].map(n=>{
+        const on=n<=value&&value>0&&n===value;
+        const filled=n<=value&&value>0;
+        return(
+          <button key={n} className="tap" onClick={()=>onChange&&onChange(value===n?0:n)}
+            style={{display:"flex",flexDirection:"column",alignItems:"center",gap:4,background:"none",border:"none",padding:0,
+              transform:on?"scale(1.12)":"scale(1)",transition:"transform .15s"}}>
+            <FaceCircle n={n} size={32} active={filled}/>
+            <span style={{fontSize:9,color:filled?FACE_C[n]:"#C0B8B0",fontWeight:filled?500:400,letterSpacing:".2px"}}>{MLABELS[n]}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function MoodIcon({value,size=24}){
+  if(!value||value<1)return null;
+  const col=FACE_C[value];
+  return(
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="12" r="10.5" stroke={col} strokeWidth={1.8} fill={col+"18"}/>
+      {FACES[value]&&<g stroke={col} fill={col} transform="translate(0,1)">{FACES[value]}</g>}
+    </svg>
+  );
+}
+
+/* ── DATE DISPLAY ──────────────────────────────────── */
+const DTag=({date,th=T})=>(
+  <span className="num" style={{fontSize:12,fontWeight:500,color:th.ink2,letterSpacing:".5px",display:"inline-flex",alignItems:"center",gap:5}}>
+    <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke={th.ink3} strokeWidth={2} strokeLinecap="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    {fD(date)}
+  </span>
+);
+
+/* ── SMALL TAG ─────────────────────────────────────── */
+const Tg=({label,col})=>(
+  <span style={{display:"inline-block",padding:"2px 9px",borderRadius:20,fontSize:11,fontWeight:400,color:col||T.ink3,border:`1.5px solid ${col||T.line}`,letterSpacing:".2px"}}>{label}</span>
+);
+
+/* ── TIME FILTER ───────────────────────────────────── */
+function TFilt({value,onChange}){
+  const[open,setOpen]=useState(false);
+  const months=Array.from({length:12},(_,i)=>{const d=new Date(TY,TM-1-i,1);return{y:d.getFullYear(),m:d.getMonth()+1,label:`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}`};});
+  const isMo=typeof value==="object";
+  const chip=(v,lbl,act)=>(
+    <button key={lbl} className="tap" onClick={()=>onChange(v)} style={{padding:"5px 13px",borderRadius:20,fontSize:11,fontWeight:500,background:act?T.ink:T.white,color:act?"#fff":T.ink3,border:`1.5px solid ${act?T.ink:T.line}`,transition:"all .15s"}}>{lbl}</button>
+  );
+  return(
+    <div style={{display:"flex",gap:6,marginBottom:14,alignItems:"center",flexWrap:"wrap",position:"relative"}}>
+      {chip("總覽","總覽",value==="總覽")}
+      {chip("本月","本月",value==="本月")}
+      <button className="tap" onClick={()=>setOpen(p=>!p)} style={{display:"flex",alignItems:"center",gap:3,padding:"5px 13px",borderRadius:20,fontSize:11,fontWeight:500,background:isMo?T.ink:T.white,color:isMo?"#fff":T.ink3,border:`1.5px solid ${isMo?T.ink:T.line}`}}>
+        {isMo?value.label:"月份"}<ICD/>
+      </button>
+      {open&&(
+        <div style={{position:"absolute",top:"115%",left:0,zIndex:300,background:T.white,border:`1.5px solid ${T.line}`,borderRadius:14,padding:10,boxShadow:"0 8px 28px rgba(40,30,20,.12)",display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:4,width:210}}>
+          {months.map(mo=>(
+            <button key={mo.label} className="tap" onClick={()=>{onChange(mo);setOpen(false);}} style={{padding:"6px 4px",borderRadius:8,fontSize:11,background:(isMo&&value.label===mo.label)?T.ink:"transparent",color:(isMo&&value.label===mo.label)?"#fff":T.ink3}}>{mo.label}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── BOTTOM SHEET ──────────────────────────────────── */
+function Sheet({title,onClose,children}){
+  return(
+    <div style={{position:"fixed",inset:0,background:"rgba(30,25,20,.55)",backdropFilter:"blur(8px)",zIndex:500,display:"flex",alignItems:"flex-end",justifyContent:"center"}} onClick={onClose}>
+      <div onClick={e=>e.stopPropagation()} style={{background:T.white,borderRadius:"22px 22px 0 0",width:"100%",maxWidth:600,maxHeight:"88vh",overflow:"auto",padding:"8px 20px 48px",boxShadow:"0 -2px 30px rgba(40,30,20,.15)"}}>
+        <div style={{width:36,height:4,borderRadius:2,background:T.lineSoft,margin:"12px auto 18px"}}/>
+        {title&&<div style={{fontSize:15,fontWeight:500,color:T.ink,marginBottom:18,letterSpacing:".2px"}}>{title}</div>}
+        {children}
+      </div>
+    </div>
+  );
+}
+const FR=({label,children})=>(
+  <div style={{marginBottom:16}}>
+    <div style={{fontSize:10,fontWeight:500,color:T.ink4,letterSpacing:"1.2px",marginBottom:7,textTransform:"uppercase"}}>{label}</div>
+    {children}
+  </div>
+);
+const SvBtn=({onClick,label="儲存"})=>(
+  <button className="tap" onClick={onClick} style={{width:"100%",padding:13,background:T.ink,color:"#fff",borderRadius:12,fontSize:14,fontWeight:500,marginTop:14,letterSpacing:".5px"}}>{label}</button>
+);
+
+/* ── ADD BUTTON ────────────────────────────────────── */
+const AddBtn=({onClick})=>(
+  <button className="tap" onClick={onClick} style={{width:38,height:38,borderRadius:"50%",background:T.rose,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 4px 14px ${T.rose}55`,flexShrink:0}}>
+    <IPlus s={18}/>
+  </button>
+);
+
+/* ── FORMS ─────────────────────────────────────────── */
+function FMovie({init,onSave,onClose}){
+  const[f,sf]=useState(init||{title:"",subtype:"電影",date:"",rating:0,platform:"",notes:""});
+  const s=(k,v)=>sf(p=>({...p,[k]:v}));
+  return(
+    <Sheet title={init?"編輯電影":"新增電影"} onClose={onClose}>
+      <FR label="片名"><input value={f.title} onChange={e=>s("title",e.target.value)} placeholder="輸入片名"/></FR>
+      <FR label="觀看日期"><input type="date" value={f.date} onChange={e=>s("date",e.target.value)}/></FR>
+      <FR label="觀看方式">
+        <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
+          {["電影院","線上串流","飛機上"].map(p=>(
+            <button key={p} className="tap" onClick={()=>s("platform",p)} style={{padding:"6px 14px",borderRadius:20,fontSize:12,background:f.platform===p?T.ink:T.surface,color:f.platform===p?"#fff":T.ink3,border:`1.5px solid ${f.platform===p?T.ink:T.line}`}}>{p}</button>
+          ))}
+        </div>
+      </FR>
+      <FR label="心情評分"><MoodPicker value={f.rating} onChange={v=>s("rating",v)}/></FR>
+      <FR label="觀後感"><textarea value={f.notes} onChange={e=>s("notes",e.target.value)} rows={3} placeholder="寫下你的感受..."/></FR>
+      <SvBtn onClick={()=>{if(f.title&&f.date){onSave({...f,subtype:"電影"});onClose();}}}/>
+    </Sheet>
+  );
+}
+function FDrama({init,onSave,onClose}){
+  const[f,sf]=useState(init||{title:"",subtype:"影集",date:"",rating:0,notes:""});
+  const s=(k,v)=>sf(p=>({...p,[k]:v}));
+  return(
+    <Sheet title={init?"編輯戲劇":"新增戲劇"} onClose={onClose}>
+      <FR label="類型">
+        <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
+          {DSubs.map(t=>(
+            <button key={t} className="tap" onClick={()=>s("subtype",t)} style={{padding:"5px 12px",borderRadius:20,fontSize:11,background:f.subtype===t?T.ink:T.surface,color:f.subtype===t?"#fff":T.ink3,border:`1.5px solid ${f.subtype===t?T.ink:T.line}`}}>{t}</button>
+          ))}
+        </div>
+      </FR>
+      <FR label="片名"><input value={f.title} onChange={e=>s("title",e.target.value)} placeholder="輸入片名"/></FR>
+      <FR label="觀看日期"><input type="date" value={f.date} onChange={e=>s("date",e.target.value)}/></FR>
+      <FR label="心情評分"><MoodPicker value={f.rating} onChange={v=>s("rating",v)}/></FR>
+      <FR label="觀後感"><textarea value={f.notes} onChange={e=>s("notes",e.target.value)} rows={3} placeholder="寫下你的感受..."/></FR>
+      <SvBtn onClick={()=>{if(f.title&&f.date){onSave(f);onClose();}}}/>
+    </Sheet>
+  );
+}
+const ETypes=["藝術","攝影","裝置","歷史","科技","設計","自然"];
+function FExhib({init,onSave,onClose}){
+  const[f,sf]=useState(init||{title:"",venue:"",type:"藝術",date:"",notes:""});
+  const s=(k,v)=>sf(p=>({...p,[k]:v}));
+  return(
+    <Sheet title={init?"編輯展覽":"新增展覽"} onClose={onClose}>
+      <FR label="展覽名稱"><input value={f.title} onChange={e=>s("title",e.target.value)} placeholder="展覽名稱"/></FR>
+      <FR label="展覽館"><input value={f.venue} onChange={e=>s("venue",e.target.value)} placeholder="場館名稱"/></FR>
+      <FR label="類型"><select value={f.type} onChange={e=>s("type",e.target.value)}>{ETypes.map(t=><option key={t}>{t}</option>)}</select></FR>
+      <FR label="觀展日期"><input type="date" value={f.date} onChange={e=>s("date",e.target.value)}/></FR>
+      <FR label="觀後感"><textarea value={f.notes} onChange={e=>s("notes",e.target.value)} rows={3} placeholder="寫下你的感受..."/></FR>
+      <SvBtn onClick={()=>{if(f.title&&f.date){onSave(f);onClose();}}}/>
+    </Sheet>
+  );
+}
+function FConcert({init,onSave,onClose}){
+  const[f,sf]=useState(init||{title:"",venue:"",city:"",date:"",notes:""});
+  const s=(k,v)=>sf(p=>({...p,[k]:v}));
+  return(
+    <Sheet title={init?"編輯演唱會":"新增演唱會"} onClose={onClose}>
+      <FR label="名稱"><input value={f.title} onChange={e=>s("title",e.target.value)} placeholder="演唱會名稱"/></FR>
+      <FR label="場地"><input value={f.venue} onChange={e=>s("venue",e.target.value)} placeholder="場館名稱"/></FR>
+      <FR label="縣市"><input value={f.city} onChange={e=>s("city",e.target.value)} placeholder="台北市..."/></FR>
+      <FR label="日期"><input type="date" value={f.date} onChange={e=>s("date",e.target.value)}/></FR>
+      <FR label="觀後感"><textarea value={f.notes} onChange={e=>s("notes",e.target.value)} rows={3} placeholder="寫下你的感受..."/></FR>
+      <SvBtn onClick={()=>{if(f.title&&f.date){onSave(f);onClose();}}}/>
+    </Sheet>
+  );
+}
+
+/* ── DETAIL SHEET ──────────────────────────────────── */
+function DetSheet({item,cat,onClose,onEdit,onDel}){
+  const dtl=DTC[item.subtype]||{l:T.rose,t:T.ink3};
+  return(
+    <Sheet onClose={onClose}>
+      <div style={{marginBottom:6}}>
+        <div style={{fontSize:10,fontWeight:500,color:T.ink4,letterSpacing:"1.2px",textTransform:"uppercase",marginBottom:8}}>
+          {cat}{item.subtype&&item.subtype!==cat?` · ${item.subtype}`:""}
+        </div>
+        <div style={{fontSize:21,fontWeight:500,color:T.ink,lineHeight:1.35,marginBottom:12}}>{item.title}</div>
+        <DTag date={item.date}/>
+        {item.platform&&<span style={{marginLeft:10,fontSize:11,color:T.ink3,background:T.bg2,padding:"2px 9px",borderRadius:20,fontWeight:400}}>{item.platform}</span>}
+      </div>
+      {(item.venue||item.city)&&(
+        <div style={{fontSize:13,color:T.ink2,marginBottom:14,marginTop:10,display:"flex",alignItems:"center",gap:6,fontWeight:400}}>
+          <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={T.ink3} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          {item.venue}{item.city&&` · ${item.city}`}
+        </div>
+      )}
+      {item.rating>0&&<div style={{marginBottom:14,marginTop:10}}><MoodPicker value={item.rating} size={28}/></div>}
+      {item.notes&&(
+        <div style={{padding:"13px 15px",background:T.bg2,borderRadius:12,fontSize:13,color:T.ink2,lineHeight:1.9,fontWeight:400,marginBottom:18,borderLeft:`3px solid ${dtl.l}`}}>
+          {item.notes}
+        </div>
+      )}
+      <div style={{display:"flex",gap:10}}>
+        <button className="tap" onClick={()=>{onEdit(item);onClose();}} style={{flex:1,padding:"11px",borderRadius:12,border:`1.5px solid ${T.line}`,fontSize:13,color:T.ink,display:"flex",alignItems:"center",justifyContent:"center",gap:6,background:T.surface,fontWeight:400}}>
+          <IEd/>編輯
+        </button>
+        <button className="tap" onClick={()=>{onDel(item.id);onClose();}} style={{flex:1,padding:"11px",borderRadius:12,border:"1.5px solid #C89090",fontSize:13,color:"#904040",background:"#FAF0F0",display:"flex",alignItems:"center",justifyContent:"center",gap:6,fontWeight:400}}>
+          <ITr/>刪除
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ── RECORD CARD ───────────────────────────────────── */
+function RCard({item,cat,onClick,th=T}){
+  const cs=catSt(item._cat||cat);
+  const dtl=DTC[item.subtype]||null;
+  const lc=dtl?dtl.l:cs.line;
+  return(
+    <div className="tap" onClick={()=>onClick(item)} style={{
+      background:th.white,borderRadius:14,
+      border:`1.5px solid ${th.line}`,
+      borderLeft:`3.5px solid ${lc}`,
+      padding:"13px 15px 12px",cursor:"pointer",marginBottom:9,
+    }}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:6}}>
+        <div style={{fontSize:15,fontWeight:500,color:th.ink,flex:1,paddingRight:8,lineHeight:1.4}}>{item.title}</div>
+        {item.rating>0&&<MoodIcon value={item.rating} size={24}/>}
+      </div>
+      <div style={{marginBottom:8}}><DTag date={item.date} th={th}/></div>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
+        <Tg label={item.subtype||item.type||cat} col={lc}/>
+        {item.platform&&<span style={{fontSize:11,color:th.ink3,fontWeight:400}}>{item.platform}</span>}
+        {(item.venue||item.city)&&<span style={{fontSize:11,color:th.ink4}}>📍 {item.venue||""}{item.city?` ${item.city}`:""}</span>}
+      </div>
+      {item.notes&&(
+        <div style={{fontSize:12,color:th.ink3,marginTop:9,lineHeight:1.7,overflow:"hidden",display:"-webkit-box",WebkitLineClamp:1,WebkitBoxOrient:"vertical",fontWeight:400}}>
+          {item.notes}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── HERO GRID PATTERN (SVG background) ────────────── */
+const GridBg=()=>(
+  <svg style={{position:"absolute",inset:0,width:"100%",height:"100%",opacity:.18}} xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+        <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#8A7860" strokeWidth=".8"/>
+      </pattern>
+      <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+        <circle cx="12" cy="12" r="1.2" fill="#8A7860"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#grid)"/>
+  </svg>
+);
+
+/* ── HOME PAGE ─────────────────────────────────────── */
+function Home({data,setData,onNav,settings,th}){
+  const[calY,setCY]=useState(TY);
+  const[calM,setCM]=useState(TM);
+  const[selDay,setSel]=useState(null);
+  const[editT,setET]=useState(false);
+  const[tv,setTV]=useState(data.title);
+
+  const calMap=useMemo(()=>{
+    const m={};
+    aF(data).filter(i=>sM(i.date,calY,calM)).forEach(i=>{if(!m[i.date])m[i.date]=[];m[i.date].push(i);});
+    return m;
+  },[data,calY,calM]);
+
+  const mC=data.movies.filter(i=>sM(i.date,TY,TM)).length;
+  const dC=data.dramas.filter(i=>sM(i.date,TY,TM)).length;
+  const eC=data.exhibitions.filter(i=>sM(i.date,TY,TM)).length;
+  const cC=data.concerts.filter(i=>sM(i.date,TY,TM)).length;
+  const total=mC+dC+eC+cC;
+
+  const fd=new Date(calY,calM-1,1).getDay();
+  const dim=new Date(calY,calM,0).getDate();
+  const tdk=NOW.toISOString().slice(0,10);
+  const selEvs=selDay?(calMap[selDay]||[]):[];
+
+  return(
+    <div style={{padding:"24px 18px 8px"}}>
+      {/* TITLE */}
+      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:20}}>
+        {editT?(
+          <input autoFocus value={tv}
+            onChange={e=>setTV(e.target.value)}
+            onBlur={()=>{setData(d=>({...d,title:tv}));setET(false);}}
+            onKeyDown={e=>{if(e.key==="Enter"){setData(d=>({...d,title:tv}));setET(false);}}}
+            style={{fontSize:20,fontWeight:500,borderRadius:10,padding:"5px 10px",background:th.white,border:`1.5px solid ${T.rose}`,flex:1,color:th.ink}}
+          />
+        ):(
+          <>
+            <div style={{flex:1}}>
+              {settings.name&&<div style={{fontSize:11,color:th.ink4,letterSpacing:"1px",marginBottom:2,fontWeight:400}}>Hi, {settings.name} 👋</div>}
+              <h1 style={{fontSize:22,fontWeight:500,color:th.ink,letterSpacing:"-.3px"}}>{data.title}</h1>
+            </div>
+            <button className="tap" onClick={()=>{setTV(data.title);setET(true);}} style={{color:th.ink4,padding:4}}><IPn/></button>
+          </>
+        )}
+      </div>
+
+      {/* HERO with grid bg */}
+      <div style={{borderRadius:20,border:`1.5px solid ${T.line}`,padding:"20px 18px 22px",marginBottom:18,position:"relative",overflow:"hidden",background:"#EAE5DB"}}>
+        <GridBg/>
+        <div style={{position:"relative",zIndex:1}}>
+          <div style={{fontSize:10,fontWeight:500,color:T.ink3,letterSpacing:"2px",marginBottom:3,textTransform:"uppercase"}}>
+            本月紀錄 · {TY}.{String(TM).padStart(2,"0")}
+          </div>
+          <div className="num" style={{fontSize:13,color:T.ink2,marginBottom:18,fontWeight:500}}>
+            共 <span style={{fontSize:24,color:T.ink,fontWeight:600}}>{total}</span> 筆
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10}}>
+            {[
+              {label:"電影",count:mC,col:T.slate,nav:"watchlist"},
+              {label:"戲劇",count:dC,col:T.sage,nav:"watchlist"},
+              {label:"展覽",count:eC,col:T.rose,nav:"exhibition"},
+              {label:"演唱會",count:cC,col:T.mauve,nav:"concert"},
+            ].map(({label,count,col,nav})=>(
+              <button key={label} className="tap" onClick={()=>onNav(nav)} style={{
+                background:"rgba(255,255,255,.75)",borderRadius:14,padding:"12px 6px",
+                display:"flex",flexDirection:"column",alignItems:"center",gap:3,
+                border:`1.5px solid rgba(255,255,255,.9)`,backdropFilter:"blur(4px)",
+              }}>
+                <span className="num" style={{fontSize:28,fontWeight:600,color:col,lineHeight:1}}>{count}</span>
+                <span style={{fontSize:10,color:T.ink2,letterSpacing:".3px",fontWeight:500}}>{label}</span>
+                <div style={{width:18,height:3,borderRadius:2,background:col,opacity:.7,marginTop:1}}/>
+              </button>
+            ))}
+          </div>
+        </div>
+        {/* deco circles */}
+        <div style={{position:"absolute",top:-28,right:-28,width:90,height:90,borderRadius:"50%",background:T.rose,opacity:.12,zIndex:0}}/>
+        <div style={{position:"absolute",bottom:-20,left:-10,width:60,height:60,borderRadius:"50%",background:T.slate,opacity:.1,zIndex:0}}/>
+      </div>
+
+      {/* CALENDAR */}
+      <div style={{background:T.white,borderRadius:18,border:`1.5px solid ${T.line}`,padding:"18px 16px"}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16}}>
+          <button className="tap" onClick={()=>{const d=new Date(calY,calM-2,1);setCY(d.getFullYear());setCM(d.getMonth()+1);setSel(null);}} style={{width:30,height:30,borderRadius:"50%",border:`1.5px solid ${T.line}`,display:"flex",alignItems:"center",justifyContent:"center",color:T.ink2}}>
+            <ICL/>
+          </button>
+          <span style={{fontSize:14,fontWeight:500,color:T.ink,letterSpacing:".3px"}}>{fML(calY,calM)}</span>
+          <button className="tap" onClick={()=>{const d=new Date(calY,calM,1);setCY(d.getFullYear());setCM(d.getMonth()+1);setSel(null);}} style={{width:30,height:30,borderRadius:"50%",border:`1.5px solid ${T.line}`,display:"flex",alignItems:"center",justifyContent:"center",color:T.ink2}}>
+            <ICR/>
+          </button>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",marginBottom:8}}>
+          {["日","一","二","三","四","五","六"].map(d=><div key={d} style={{textAlign:"center",fontSize:10,color:T.ink4,fontWeight:500,letterSpacing:".3px"}}>{d}</div>)}
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:3}}>
+          {Array(fd).fill(null).map((_,i)=><div key={`e${i}`}/>)}
+          {Array.from({length:dim},(_,i)=>i+1).map(day=>{
+            const dk=ymd(calY,calM,day);
+            const evs=calMap[dk]||[];
+            const isT=dk===tdk,haE=evs.length>0,isSel=dk===selDay;
+            return(
+              <button key={day} className="tap" onClick={()=>setSel(haE?(isSel?null:dk):null)} style={{
+                minHeight:44,borderRadius:12,padding:"5px 2px",
+                background:isT?T.ink:isSel?"#E8DDD4":"transparent",
+                border:`1.5px solid ${isT?T.ink:isSel?T.rose:haE?T.line:"transparent"}`,
+                cursor:haE?"pointer":"default",textAlign:"center",transition:"all .15s",
+              }}>
+                <div className="num" style={{fontSize:12,fontWeight:isT?700:haE?600:400,color:isT?"#fff":isSel?T.rose:haE?T.ink:T.ink3}}>{day}</div>
+                {haE&&(
+                  <div style={{display:"flex",justifyContent:"center",gap:2,marginTop:3}}>
+                    {evs.slice(0,3).map((ev,ei)=><div key={ei} style={{width:5,height:5,borderRadius:"50%",background:catSt(ev._cat).line}}/>)}
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div style={{display:"flex",gap:14,marginTop:14,flexWrap:"wrap",paddingTop:12,borderTop:`1px solid ${T.lineSoft}`}}>
+          {[["電影",T.catM.line],["戲劇",T.catD.line],["展覽",T.catE.line],["演唱會",T.catC.line]].map(([cat,col])=>(
+            <div key={cat} style={{display:"flex",alignItems:"center",gap:5,fontSize:10,color:T.ink3,fontWeight:400}}>
+              <div style={{width:7,height:7,borderRadius:"50%",background:col}}/>{cat}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* INLINE DAY DETAIL */}
+      {selDay&&selEvs.length>0&&(
+        <div style={{marginTop:12,background:T.white,borderRadius:16,border:`1.5px solid ${T.rose}`,padding:"16px"}}>
+          <div style={{fontSize:11,fontWeight:500,color:T.rose,marginBottom:12,letterSpacing:".5px"}}>{fDS(selDay)} の紀錄</div>
+          {selEvs.map((item,i)=>{
+            const cs=catSt(item._cat);
+            return(
+              <div key={i} style={{paddingBottom:i<selEvs.length-1?12:0,marginBottom:i<selEvs.length-1?12:0,borderBottom:i<selEvs.length-1?`1px solid ${T.lineSoft}`:"none"}}>
+                <div style={{fontSize:10,fontWeight:500,color:cs.text,letterSpacing:".8px",marginBottom:4,textTransform:"uppercase"}}>{item._cat}{item.subtype&&item.subtype!==item._cat?` · ${item.subtype}`:""}</div>
+                <div style={{fontSize:15,fontWeight:500,color:T.ink,marginBottom:5}}>{item.title}</div>
+                {item.rating>0&&<MoodIcon value={item.rating} size={20}/>}
+                {item.notes&&<div style={{fontSize:12,color:T.ink3,marginTop:5,lineHeight:1.75}}>{item.notes}</div>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── PAGE HEADER ───────────────────────────────────── */
+const PH=({title,onAdd,th=T})=>(
+  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"24px 18px 0",marginBottom:6}}>
+    <h2 style={{fontSize:22,fontWeight:500,color:th.ink,letterSpacing:"-.2px"}}>{title}</h2>
+    <AddBtn onClick={onAdd}/>
+  </div>
+);
+
+/* ── WATCHLIST ─────────────────────────────────────── */
+function Watchlist({data,setData,th=T}){
+  const[tab,setTab]=useState("電影");
+  const[tf,setTf]=useState("總覽");
+  const[aM,setAM]=useState(false);const[aD,setAD]=useState(false);
+  const[det,setDet]=useState(null);const[ed,setEd]=useState(null);
+  const[df,setDf]=useState("全部");
+  const movies=ftm(data.movies,tf);
+  const dramas=ftm(data.dramas,tf);
+  const fdr=df==="全部"?dramas:dramas.filter(i=>i.subtype===df);
+  const svM=it=>setData(d=>it.id?{...d,movies:d.movies.map(m=>m.id===it.id?it:m)}:{...d,movies:[{...it,id:nid()},...d.movies]});
+  const svD=it=>setData(d=>it.id?{...d,dramas:d.dramas.map(m=>m.id===it.id?it:m)}:{...d,dramas:[{...it,id:nid()},...d.dramas]});
+  const dlM=id=>setData(d=>({...d,movies:d.movies.filter(m=>m.id!==id)}));
+  const dlD=id=>setData(d=>({...d,dramas:d.dramas.filter(m=>m.id!==id)}));
+  return(
+    <div>
+      <PH title="片單" onAdd={()=>tab==="電影"?setAM(true):setAD(true)} th={th}/>
+      <div style={{padding:"10px 18px 0"}}>
+        <TFilt value={tf} onChange={setTf}/>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",borderRadius:12,overflow:"hidden",border:`1.5px solid ${th.line}`,marginBottom:16}}>
+          {[["電影",<IFm s={15}/>],["戲劇",<IDr s={15}/>]].map(([t,ic],i)=>(
+            <button key={t} className="tap" onClick={()=>setTab(t)} style={{padding:"9px",fontSize:13,fontWeight:tab===t?500:400,background:tab===t?th.ink:th.surface,color:tab===t?"#fff":th.ink3,borderRight:i===0?`1.5px solid ${th.line}`:"none",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>{ic}{t}</button>
+          ))}
+        </div>
+        {tab==="電影"&&(
+          <>
+            <div style={{fontSize:11,color:T.ink4,marginBottom:10,fontWeight:500}}>{movies.length} 部電影</div>
+            {movies.length===0&&<Mty cat="電影" th={th}/>}
+            {movies.map(it=><RCard key={it.id} item={it} cat="電影" onClick={i=>setDet({item:i,cat:"電影"})} th={th}/>)}
+          </>
+        )}
+        {tab==="戲劇"&&(
+          <>
+            <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>
+              {["全部",...DSubs].map(t=>(
+                <button key={t} className="tap" onClick={()=>setDf(t)} style={{padding:"4px 11px",borderRadius:20,fontSize:11,fontWeight:500,background:df===t?T.ink:T.white,color:df===t?"#fff":T.ink3,border:`1.5px solid ${df===t?T.ink:T.line}`}}>{t}</button>
+              ))}
+            </div>
+            <div style={{fontSize:11,color:T.ink4,marginBottom:10,fontWeight:500}}>{fdr.length} 部</div>
+            {fdr.length===0&&<Mty cat="戲劇" th={th}/>}
+            {fdr.map(it=><RCard key={it.id} item={it} cat="戲劇" onClick={i=>setDet({item:i,cat:"戲劇"})} th={th}/>)}
+          </>
+        )}
+      </div>
+      {aM&&<FMovie onClose={()=>setAM(false)} onSave={svM}/>}
+      {aD&&<FDrama onClose={()=>setAD(false)} onSave={svD}/>}
+      {ed&&(ed.subtype==="電影"?<FMovie init={ed} onClose={()=>setEd(null)} onSave={svM}/>:<FDrama init={ed} onClose={()=>setEd(null)} onSave={svD}/>)}
+      {det&&<DetSheet item={det.item} cat={det.cat} onClose={()=>setDet(null)} onEdit={i=>setEd(i)} onDel={id=>det.cat==="電影"?dlM(id):dlD(id)}/>}
+    </div>
+  );
+}
+
+function Exhibition({data,setData,th=T}){
+  const[tf,setTf]=useState("總覽");const[sa,setSa]=useState(false);const[det,setDet]=useState(null);const[ed,setEd]=useState(null);
+  const items=ftm(data.exhibitions,tf);
+  const sv=it=>setData(d=>it.id?{...d,exhibitions:d.exhibitions.map(e=>e.id===it.id?it:e)}:{...d,exhibitions:[{...it,id:nid()},...d.exhibitions]});
+  const dl=id=>setData(d=>({...d,exhibitions:d.exhibitions.filter(e=>e.id!==id)}));
+  return(
+    <div>
+      <PH title="展覽" onAdd={()=>setSa(true)} th={th}/>
+      <div style={{padding:"10px 18px 0"}}>
+        <TFilt value={tf} onChange={setTf}/>
+        <div style={{fontSize:11,color:T.ink4,marginBottom:10,fontWeight:500}}>{items.length} 場展覽</div>
+        {items.length===0&&<Mty cat="展覽" th={th}/>}
+        {items.map(it=><RCard key={it.id} item={it} cat="展覽" onClick={i=>setDet(i)} th={th}/>)}
+      </div>
+      {sa&&<FExhib onClose={()=>setSa(false)} onSave={sv}/>}
+      {ed&&<FExhib init={ed} onClose={()=>setEd(null)} onSave={sv}/>}
+      {det&&<DetSheet item={det} cat="展覽" onClose={()=>setDet(null)} onEdit={i=>setEd(i)} onDel={dl}/>}
+    </div>
+  );
+}
+
+function Concert({data,setData,th=T}){
+  const[tf,setTf]=useState("總覽");const[sa,setSa]=useState(false);const[det,setDet]=useState(null);const[ed,setEd]=useState(null);
+  const items=ftm(data.concerts,tf);
+  const sv=it=>setData(d=>it.id?{...d,concerts:d.concerts.map(c=>c.id===it.id?it:c)}:{...d,concerts:[{...it,id:nid()},...d.concerts]});
+  const dl=id=>setData(d=>({...d,concerts:d.concerts.filter(c=>c.id!==id)}));
+  return(
+    <div>
+      <PH title="演唱會" onAdd={()=>setSa(true)} th={th}/>
+      <div style={{padding:"10px 18px 0"}}>
+        <TFilt value={tf} onChange={setTf}/>
+        <div style={{fontSize:11,color:T.ink4,marginBottom:10,fontWeight:500}}>{items.length} 場演唱會</div>
+        {items.length===0&&<Mty cat="演唱會" th={th}/>}
+        {items.map(it=><RCard key={it.id} item={it} cat="演唱會" onClick={i=>setDet(i)} th={th}/>)}
+      </div>
+      {sa&&<FConcert onClose={()=>setSa(false)} onSave={sv}/>}
+      {ed&&<FConcert init={ed} onClose={()=>setEd(null)} onSave={sv}/>}
+      {det&&<DetSheet item={det} cat="演唱會" onClose={()=>setDet(null)} onEdit={i=>setEd(i)} onDel={dl}/>}
+    </div>
+  );
+}
+
+const Mty=({cat,th=T})=>(
+  <div style={{textAlign:"center",padding:"40px 0",color:th.ink4}}>
+    <div style={{width:46,height:46,borderRadius:"50%",border:`1.5px solid ${th.line}`,margin:"0 auto 10px",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20}}>
+      {cat==="電影"?"🎬":cat==="戲劇"?"📺":cat==="展覽"?"🎨":"🎵"}
+    </div>
+    <div style={{fontSize:13,color:th.ink3,fontWeight:400}}>尚無{cat}紀錄</div>
+    <div style={{fontSize:11,marginTop:3,color:th.ink4}}>點右上角 ＋ 新增</div>
+  </div>
+);
+
+/* ── SEARCH ────────────────────────────────────────── */
+function Search({data,th=T}){
+  const[q,setQ]=useState("");const[det,setDet]=useState(null);
+  const res=useMemo(()=>{
+    if(!q.trim())return[];
+    const lq=q.toLowerCase();
+    return aF(data).filter(i=>i.title.toLowerCase().includes(lq)||(i.notes||"").toLowerCase().includes(lq)||(i.venue||"").toLowerCase().includes(lq)).sort((a,b)=>b.date.localeCompare(a.date));
+  },[q,data]);
+  return(
+    <div style={{padding:"24px 18px 0"}}>
+      <h2 style={{fontSize:22,fontWeight:500,color:th.ink,marginBottom:16}}>搜尋</h2>
+      <div style={{position:"relative",marginBottom:20}}>
+        <div style={{position:"absolute",left:13,top:"50%",transform:"translateY(-50%)",color:th.ink4}}><ISr s={16}/></div>
+        <input value={q} onChange={e=>setQ(e.target.value)} placeholder="搜尋片名、場館、心得..." style={{paddingLeft:38,fontSize:14,background:th.white,border:`1.5px solid ${th.line}`,color:th.ink}}/>
+      </div>
+      {!q&&<div style={{textAlign:"center",padding:"40px 0",color:th.ink4,fontSize:13}}><div style={{fontSize:28,marginBottom:8}}>🔍</div>輸入關鍵字開始搜尋</div>}
+      {q&&res.length===0&&<div style={{textAlign:"center",padding:"40px 0",color:th.ink4,fontSize:13}}>找不到「{q}」的相關紀錄</div>}
+      {res.map((it,i)=><RCard key={i} item={it} cat={it._cat} onClick={i=>setDet(i)} th={th}/>)}
+      {det&&<DetSheet item={det} cat={det._cat} onClose={()=>setDet(null)} onEdit={()=>{}} onDel={()=>{}}/>}
+    </div>
+  );
+}
+
+/* ── STATS — Spotify-Wrapped style full-page slides ── */
+function Stats({data,th=T}){
+  const[slide,setSlide]=useState(0);
+  const[aiText,setAiText]=useState(null);
+  const[loading,setLoading]=useState(false);
+
+  const ya=aF(data).filter(i=>i.date?.startsWith(String(TY)));
+  const mC=data.movies.filter(i=>i.date?.startsWith(String(TY))).length;
+  const dC=data.dramas.filter(i=>i.date?.startsWith(String(TY))).length;
+  const eC=data.exhibitions.filter(i=>i.date?.startsWith(String(TY))).length;
+  const cC=data.concerts.filter(i=>i.date?.startsWith(String(TY))).length;
+  const total=mC+dC+eC+cC;
+
+  const dc={};data.dramas.filter(i=>i.date?.startsWith(String(TY))).forEach(i=>{dc[i.subtype]=(dc[i.subtype]||0)+1;});
+  const de=Object.entries(dc).sort((a,b)=>b[1]-a[1]);
+  const mc=Array.from({length:12},(_,mi)=>aF(data).filter(i=>sM(i.date,TY,mi+1)).length);
+  const maxMC=Math.max(...mc,1);
+  const rated=ya.filter(i=>i.rating>0);
+  const avg=rated.length?(rated.reduce((s,i)=>s+i.rating,0)/rated.length).toFixed(1):0;
+  const rDist=[0,0,0,0,0];
+  rated.forEach(i=>{if(i.rating>=1&&i.rating<=5)rDist[i.rating-1]++;});
+  const maxR=Math.max(...rDist,1);
+  const topMovies=data.movies.filter(i=>i.date?.startsWith(String(TY))&&i.rating>=4).slice(0,3);
+  const topDramas=data.dramas.filter(i=>i.date?.startsWith(String(TY))&&i.rating>=4).slice(0,3);
+
+  const handleAI=async()=>{
+    setLoading(true);setAiText(null);
+    try{
+      const p=`今年共看了${mC}部電影、${dC}部戲劇（最多${de[0]?.[0]||"—"}）、${eC}場展覽、${cC}場演唱會。平均心情${avg}/5。代表作品：${ya.slice(0,6).map(i=>i.title).join("、")}。請用繁體中文，輕鬆活潑可愛語氣，150字內寫年度娛樂總結。`;
+      const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:400,messages:[{role:"user",content:p}]})});
+      const j=await r.json();setAiText(j.content?.[0]?.text||"無法取得");
+    }catch{setAiText("分析失敗，請稍後再試。");}
+    setLoading(false);
+  };
+
+  // BG colors per slide
+  const slideBgs=["#2A2520","#3A3060","#2A4A38","#503828","#383050","#1E3040","#2A2520"];
+  const slideAccs=[T.rose,T.mauve,T.sage,T.sand,T.slate,T.olive,T.rose];
+
+  const slides=[
+    // 0 — Cover
+    ()=>(
+      <div style={{minHeight:480,display:"flex",flexDirection:"column",justifyContent:"center",alignItems:"flex-start",padding:"40px 32px",position:"relative",overflow:"hidden"}}>
+        <GridBg/>
+        <div style={{position:"relative",zIndex:1}}>
+          <div style={{fontSize:11,fontWeight:500,color:"rgba(255,255,255,.5)",letterSpacing:"3px",marginBottom:12,textTransform:"uppercase"}}>YOUR {TY} RECAP</div>
+          <div className="num" style={{fontSize:64,fontWeight:700,color:"#fff",lineHeight:.9,marginBottom:4,letterSpacing:"-3px"}}>{total}</div>
+          <div style={{fontSize:18,fontWeight:400,color:"rgba(255,255,255,.7)",marginBottom:32}}>筆娛樂紀錄</div>
+          <div style={{display:"flex",flexDirection:"column",gap:10}}>
+            {[["🎬","電影",mC,"部"],[" 📺","戲劇",dC,"部"],["🎨","展覽",eC,"場"],["🎵","演唱會",cC,"場"]].map(([ic,lb,n,u])=>(
+              <div key={lb} style={{display:"flex",alignItems:"center",gap:10}}>
+                <span style={{fontSize:16}}>{ic}</span>
+                <span className="num" style={{fontSize:22,fontWeight:600,color:"#fff"}}>{n}</span>
+                <span style={{fontSize:13,color:"rgba(255,255,255,.55)"}}>{lb} {u}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div style={{position:"absolute",bottom:-30,right:-30,width:140,height:140,borderRadius:"50%",background:slideAccs[0],opacity:.2}}/>
+        <div style={{position:"absolute",top:20,right:20,width:60,height:60,borderRadius:"50%",background:slideAccs[0],opacity:.15}}/>
+      </div>
+    ),
+    // 1 — Monthly rhythm
+    ()=>(
+      <div style={{minHeight:480,padding:"36px 28px",position:"relative",overflow:"hidden"}}>
+        <div style={{fontSize:11,fontWeight:500,color:"rgba(255,255,255,.5)",letterSpacing:"2px",marginBottom:8,textTransform:"uppercase"}}>每月節奏</div>
+        <div style={{fontSize:28,fontWeight:600,color:"#fff",marginBottom:28,lineHeight:1.2}}>你全年都沒有<br/>停下來</div>
+        <div style={{display:"flex",alignItems:"flex-end",gap:5,height:140,marginBottom:16}}>
+          {mc.map((n,mi)=>{
+            const h=Math.max((n/maxMC)*120,n>0?6:0);
+            const cols=[T.slate,T.sage,T.rose,T.mauve,T.sand,T.olive];
+            return(
+              <div key={mi} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3}}>
+                <div className="num" style={{fontSize:9,color:"rgba(255,255,255,.5)",height:16,display:"flex",alignItems:"flex-end"}}>{n>0?n:""}</div>
+                <div style={{width:"100%",borderRadius:"5px 5px 0 0",background:n>0?cols[mi%6]:"rgba(255,255,255,.1)",height:h,minHeight:n>0?4:0,transition:"height .4s"}}/>
+                <div className="num" style={{fontSize:9,color:"rgba(255,255,255,.4)"}}>{mi+1}</div>
+              </div>
+            );
+          })}
+        </div>
+        <div style={{fontSize:13,color:"rgba(255,255,255,.55)",fontWeight:400}}>月份活躍分布</div>
+      </div>
+    ),
+    // 2 — Top watched
+    ()=>(
+      <div style={{minHeight:480,padding:"36px 28px"}}>
+        <div style={{fontSize:11,fontWeight:500,color:"rgba(255,255,255,.5)",letterSpacing:"2px",marginBottom:8,textTransform:"uppercase"}}>最愛片單</div>
+        <div style={{fontSize:26,fontWeight:600,color:"#fff",marginBottom:24,lineHeight:1.2}}>你的年度<br/>最佳選片</div>
+        {topMovies.length>0&&(
+          <div style={{marginBottom:20}}>
+            <div style={{fontSize:11,color:"rgba(255,255,255,.4)",letterSpacing:"1px",marginBottom:10,textTransform:"uppercase"}}>⭐ 電影</div>
+            {topMovies.map((it,i)=>(
+              <div key={it.id} style={{display:"flex",alignItems:"center",gap:12,marginBottom:10,padding:"10px 14px",background:"rgba(255,255,255,.08)",borderRadius:12,border:"1px solid rgba(255,255,255,.1)"}}>
+                <span className="num" style={{fontSize:20,fontWeight:700,color:slideAccs[2],width:24}}>{i+1}</span>
+                <div style={{flex:1}}>
+                  <div style={{fontSize:14,fontWeight:500,color:"#fff"}}>{it.title}</div>
+                  <div style={{fontSize:11,color:"rgba(255,255,255,.4)"}}>{it.platform||""}</div>
+                </div>
+                <MoodIcon value={it.rating} size={22}/>
+              </div>
+            ))}
+          </div>
+        )}
+        {topDramas.length>0&&(
+          <div>
+            <div style={{fontSize:11,color:"rgba(255,255,255,.4)",letterSpacing:"1px",marginBottom:10,textTransform:"uppercase"}}>📺 戲劇</div>
+            {topDramas.map((it,i)=>(
+              <div key={it.id} style={{display:"flex",alignItems:"center",gap:12,marginBottom:10,padding:"10px 14px",background:"rgba(255,255,255,.08)",borderRadius:12,border:"1px solid rgba(255,255,255,.1)"}}>
+                <span className="num" style={{fontSize:20,fontWeight:700,color:slideAccs[2],width:24}}>{i+1}</span>
+                <div style={{flex:1}}>
+                  <div style={{fontSize:14,fontWeight:500,color:"#fff"}}>{it.title}</div>
+                  <div style={{fontSize:11,color:"rgba(255,255,255,.4)"}}>{it.subtype}</div>
+                </div>
+                <MoodIcon value={it.rating} size={22}/>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    ),
+    // 3 — Drama breakdown
+    ()=>(
+      <div style={{minHeight:480,padding:"36px 28px"}}>
+        <div style={{fontSize:11,fontWeight:500,color:"rgba(255,255,255,.5)",letterSpacing:"2px",marginBottom:8,textTransform:"uppercase"}}>戲劇偏好</div>
+        <div style={{fontSize:26,fontWeight:600,color:"#fff",marginBottom:8,lineHeight:1.2}}>
+          你最愛看
+        </div>
+        {de[0]&&<div className="num" style={{fontSize:52,fontWeight:700,color:slideAccs[3],lineHeight:1,marginBottom:24,letterSpacing:"-2px"}}>{de[0][0]}</div>}
+        <div style={{display:"flex",flexDirection:"column",gap:10}}>
+          {de.map(([type,count])=>{
+            const dtc=DTC[type]||{l:T.sage};
+            return(
+              <div key={type}>
+                <div style={{display:"flex",justifyContent:"space-between",marginBottom:5}}>
+                  <span style={{fontSize:13,color:"rgba(255,255,255,.8)",fontWeight:400}}>{type}</span>
+                  <span className="num" style={{fontSize:13,color:"rgba(255,255,255,.6)",fontWeight:500}}>{count}</span>
+                </div>
+                <div style={{height:8,background:"rgba(255,255,255,.1)",borderRadius:8,overflow:"hidden"}}>
+                  <div style={{height:"100%",borderRadius:8,background:dtc.l,width:`${(count/dC)*100}%`,transition:"width .5s"}}/>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    ),
+    // 4 — Mood
+    ()=>(
+      <div style={{minHeight:480,padding:"36px 28px"}}>
+        <div style={{fontSize:11,fontWeight:500,color:"rgba(255,255,255,.5)",letterSpacing:"2px",marginBottom:8,textTransform:"uppercase"}}>心情回顧</div>
+        <div style={{fontSize:26,fontWeight:600,color:"#fff",marginBottom:6,lineHeight:1.2}}>你的觀影心情</div>
+        <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:28}}>
+          <span style={{fontSize:11,color:"rgba(255,255,255,.4)"}}>平均</span>
+          <MoodIcon value={Math.round(parseFloat(avg))||3} size={30}/>
+          <span className="num" style={{fontSize:28,fontWeight:700,color:FACE_C[Math.round(parseFloat(avg))||3]}}>{avg||"—"}</span>
+          <span style={{fontSize:11,color:"rgba(255,255,255,.35)"}}>/5</span>
+        </div>
+        <div style={{display:"flex",gap:10,alignItems:"flex-end",height:120}}>
+          {rDist.map((n,i)=>{
+            const h=Math.max((n/maxR)*100,n>0?5:0);
+            return(
+              <div key={i} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:6}}>
+                <span className="num" style={{fontSize:10,color:"rgba(255,255,255,.5)",height:14,display:"flex",alignItems:"flex-end"}}>{n>0?n:""}</span>
+                <div style={{width:"100%",borderRadius:"6px 6px 0 0",background:n>0?FACE_C[i+1]:"rgba(255,255,255,.1)",height:h,minHeight:n>0?4:0}}/>
+                <MoodIcon value={i+1} size={24}/>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    ),
+    // 5 — Live events
+    ()=>(
+      <div style={{minHeight:480,padding:"36px 28px"}}>
+        <div style={{fontSize:11,fontWeight:500,color:"rgba(255,255,255,.5)",letterSpacing:"2px",marginBottom:8,textTransform:"uppercase"}}>現場體驗</div>
+        <div style={{fontSize:26,fontWeight:600,color:"#fff",marginBottom:8,lineHeight:1.2}}>你走出家門<br/>感受現場</div>
+        <div style={{display:"flex",gap:14,marginBottom:28}}>
+          <div style={{flex:1,background:"rgba(255,255,255,.08)",borderRadius:14,padding:"16px",border:"1px solid rgba(255,255,255,.1)"}}>
+            <div className="num" style={{fontSize:36,fontWeight:700,color:T.rose,lineHeight:1}}>{eC}</div>
+            <div style={{fontSize:12,color:"rgba(255,255,255,.5)",marginTop:4}}>場展覽</div>
+          </div>
+          <div style={{flex:1,background:"rgba(255,255,255,.08)",borderRadius:14,padding:"16px",border:"1px solid rgba(255,255,255,.1)"}}>
+            <div className="num" style={{fontSize:36,fontWeight:700,color:T.mauve,lineHeight:1}}>{cC}</div>
+            <div style={{fontSize:12,color:"rgba(255,255,255,.5)",marginTop:4}}>場演唱會</div>
+          </div>
+        </div>
+        {data.concerts.filter(i=>i.date?.startsWith(String(TY))).slice(0,2).map(it=>(
+          <div key={it.id} style={{padding:"12px 14px",background:"rgba(255,255,255,.06)",borderRadius:12,border:"1px solid rgba(255,255,255,.08)",marginBottom:8}}>
+            <div style={{fontSize:14,fontWeight:500,color:"#fff",marginBottom:3}}>{it.title}</div>
+            <div style={{fontSize:11,color:"rgba(255,255,255,.4)"}}>{it.venue} · {it.city}</div>
+          </div>
+        ))}
+      </div>
+    ),
+    // 6 — AI summary
+    ()=>(
+      <div style={{minHeight:480,padding:"36px 28px",display:"flex",flexDirection:"column"}}>
+        <GridBg/>
+        <div style={{position:"relative",zIndex:1,flex:1,display:"flex",flexDirection:"column"}}>
+          <div style={{fontSize:11,fontWeight:500,color:"rgba(255,255,255,.5)",letterSpacing:"2px",marginBottom:8,textTransform:"uppercase"}}>AI 年度總結</div>
+          <div style={{fontSize:24,fontWeight:600,color:"#fff",marginBottom:20,lineHeight:1.2}}>今年的你<br/>是這樣的</div>
+          {!aiText&&(
+            <button className="tap" onClick={handleAI} disabled={loading} style={{
+              padding:"13px",background:"rgba(255,255,255,.12)",color:"#fff",
+              borderRadius:14,fontSize:14,fontWeight:500,
+              border:"1.5px solid rgba(255,255,255,.2)",letterSpacing:".3px",
+              backdropFilter:"blur(4px)",marginBottom:12,
+            }}>
+              {loading?"分析中...":"✦ 生成我的年度分析"}
+            </button>
+          )}
+          {aiText&&(
+            <div style={{flex:1,padding:"16px",background:"rgba(255,255,255,.08)",borderRadius:14,border:"1px solid rgba(255,255,255,.15)",fontSize:14,color:"rgba(255,255,255,.85)",lineHeight:1.9,fontWeight:400}}>
+              {aiText}
+            </div>
+          )}
+        </div>
+      </div>
+    ),
+  ];
+
+  return(
+    <div style={{padding:"24px 18px 0"}}>
+      <h2 style={{fontSize:22,fontWeight:500,color:th.ink,marginBottom:4}}>年度統計</h2>
+      <div style={{fontSize:12,color:th.ink3,marginBottom:16,fontWeight:400}}>{TY} · 向左右滑動瀏覽</div>
+
+      {/* Slide container */}
+      <div style={{position:"relative",borderRadius:20,overflow:"hidden",background:slideBgs[slide],marginBottom:14,transition:"background .3s"}}>
+        {slides[slide]()}
+        {/* prev/next */}
+        <button className="tap" onClick={()=>setSlide(s=>Math.max(0,s-1))}
+          disabled={slide===0}
+          style={{position:"absolute",left:12,bottom:16,width:36,height:36,borderRadius:"50%",background:"rgba(255,255,255,.15)",display:"flex",alignItems:"center",justifyContent:"center",color:"rgba(255,255,255,.8)",border:"1px solid rgba(255,255,255,.2)",opacity:slide===0?.3:1}}>
+          <ICL s={16}/>
+        </button>
+        <button className="tap" onClick={()=>setSlide(s=>Math.min(slides.length-1,s+1))}
+          disabled={slide===slides.length-1}
+          style={{position:"absolute",right:12,bottom:16,width:36,height:36,borderRadius:"50%",background:"rgba(255,255,255,.15)",display:"flex",alignItems:"center",justifyContent:"center",color:"rgba(255,255,255,.8)",border:"1px solid rgba(255,255,255,.2)",opacity:slide===slides.length-1?.3:1}}>
+          <ICR s={16}/>
+        </button>
+      </div>
+
+      {/* dots */}
+      <div style={{display:"flex",justifyContent:"center",gap:6,marginBottom:8}}>
+        {slides.map((_,i)=>(
+          <button key={i} onClick={()=>setSlide(i)} style={{width:i===slide?20:7,height:7,borderRadius:4,background:i===slide?T.rose:T.line,transition:"all .2s",border:"none"}}/>
+        ))}
+      </div>
+      <div style={{textAlign:"center",fontSize:11,color:T.ink4,marginBottom:20}}>{slide+1} / {slides.length}</div>
+
+      {/* ── BACKUP SECTION (independent) ── */}
+      <div style={{borderTop:`1px solid ${th.lineSoft}`,paddingTop:20,marginBottom:8}}>
+        <div style={{fontSize:11,fontWeight:500,color:th.ink4,letterSpacing:"1.2px",textTransform:"uppercase",marginBottom:12}}>資料備份</div>
+        <div style={{display:"flex",gap:10}}>
+          <button className="tap" onClick={()=>{const b=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`lumiere-${new Date().toISOString().slice(0,10)}.json`;a.click();}}
+            style={{flex:1,padding:"12px",borderRadius:12,border:`1.5px solid ${th.line}`,background:th.white,fontSize:13,color:th.ink2,display:"flex",alignItems:"center",justifyContent:"center",gap:7,fontWeight:400}}>
+            <IDl s={16}/>匯出備份
+          </button>
+          <label style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",gap:7,padding:"12px",borderRadius:12,border:`1.5px solid ${th.line}`,background:th.white,fontSize:13,color:th.ink2,cursor:"pointer",fontWeight:400}}>
+            <IUl s={16}/>匯入備份
+            <input type="file" accept=".json" style={{display:"none"}} onChange={e=>{
+              const f=e.target.files?.[0];if(!f)return;
+              const r=new FileReader();
+              r.onload=ev=>{try{const imp=JSON.parse(ev.target.result);if(imp.movies&&imp.dramas){alert("✓ 備份匯入成功！請重新整理頁面。");}else alert("格式不符，請使用正確備份檔案。");}catch{alert("讀取失敗，檔案可能損毀。");}};
+              r.readAsText(f);
+            }}/>
+          </label>
+        </div>
+        <div style={{fontSize:10,color:th.ink4,textAlign:"center",marginTop:8}}>資料僅存於本機瀏覽器，建議定期匯出備份</div>
+      </div>
+    </div>
+  );
+}
+
+/* ── SETTINGS ICON ─────────────────────────────────── */
+const ISettings=({s=22})=><Sv s={s} ch={<><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></>}/>;
+
+/* ── DARK MODE TOKEN OVERRIDES ─────────────────────── */
+const DARK={
+  bg:"#1A1714",surface:"#222018",white:"#2A2620",
+  ink:"#F0ECE6",ink2:"#C8C0B8",ink3:"#8A8278",ink4:"#5A5450",
+  line:"#3A3630",lineSoft:"#2E2A26",bg2:"#242018",
+};
+
+function getTheme(dark){
+  if(!dark)return T;
+  return{...T,...DARK,
+    roseBg:"#2E201C",sageBg:"#1C2820",slateBg:"#1C2030",
+    mauveBg:"#241C2E",sandBg:"#2A2018",
+    catM:{line:"#7888A8",bg:"#1C2030",text:"#8AAAC8"},
+    catD:{line:"#7A9A88",bg:"#1C2820",text:"#7AB890"},
+    catE:{line:"#B89088",bg:"#2E201C",text:"#C8A098"},
+    catC:{line:"#9888B0",bg:"#241C2E",text:"#B0A0C8"},
+  };
+}
+
+/* ── SETTINGS PAGE ─────────────────────────────────── */
+function SettingsPage({settings,setSettings,data,setData,th}){
+  const[nameEdit,setNE]=useState(false);
+  const[nameVal,setNV]=useState(settings.name||"");
+
+  const Row=({children})=>(
+    <div style={{background:th.white,borderRadius:14,border:`1.5px solid ${th.line}`,marginBottom:10,overflow:"hidden"}}>
+      {children}
+    </div>
+  );
+  const Item=({label,sub,right,onPress,last})=>(
+    <div onClick={onPress} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"15px 16px",borderBottom:last?`none`:`1px solid ${th.lineSoft}`,cursor:onPress?"pointer":"default"}}>
+      <div>
+        <div style={{fontSize:14,fontWeight:400,color:th.ink}}>{label}</div>
+        {sub&&<div style={{fontSize:11,color:th.ink4,marginTop:2}}>{sub}</div>}
+      </div>
+      {right}
+    </div>
+  );
+
+  const Toggle=({on,onToggle})=>(
+    <button onClick={onToggle} className="tap" style={{width:44,height:26,borderRadius:13,background:on?T.rose:th.line,position:"relative",border:"none",flexShrink:0,transition:"background .2s"}}>
+      <div style={{position:"absolute",top:3,left:on?21:3,width:20,height:20,borderRadius:"50%",background:"#fff",transition:"left .2s",boxShadow:"0 1px 4px rgba(0,0,0,.2)"}}/>
+    </button>
+  );
+
+  return(
+    <div style={{padding:"24px 18px 0"}}>
+      <h2 style={{fontSize:22,fontWeight:500,color:th.ink,marginBottom:20}}>設定</h2>
+
+      {/* Profile */}
+      <div style={{fontSize:11,fontWeight:500,color:th.ink4,letterSpacing:"1.2px",textTransform:"uppercase",marginBottom:8}}>個人資料</div>
+      <Row>
+        <Item label="手札名稱" sub={settings.name||"未設定"} last
+          right={
+            <button className="tap" onClick={()=>{setNV(settings.name||"");setNE(true);}}
+              style={{padding:"5px 12px",borderRadius:20,fontSize:12,color:T.rose,border:`1.5px solid ${T.rose}`,fontWeight:400}}>
+              修改
+            </button>
+          }
+        />
+      </Row>
+
+      {nameEdit&&(
+        <div style={{background:th.white,borderRadius:14,border:`1.5px solid ${T.rose}`,padding:"16px",marginBottom:10}}>
+          <div style={{fontSize:11,color:th.ink4,letterSpacing:"1px",marginBottom:8,textTransform:"uppercase"}}>手札名稱</div>
+          <input autoFocus value={nameVal} onChange={e=>setNV(e.target.value)}
+            placeholder="輸入你的名字或手札名稱"
+            onKeyDown={e=>{if(e.key==="Enter"){setSettings(s=>({...s,name:nameVal}));setNE(false);}}}
+            style={{marginBottom:12,background:th.bg,border:`1.5px solid ${th.line}`,color:th.ink}}
+          />
+          <div style={{display:"flex",gap:8}}>
+            <button className="tap" onClick={()=>setNE(false)}
+              style={{flex:1,padding:"10px",borderRadius:10,border:`1.5px solid ${th.line}`,fontSize:13,color:th.ink3,background:th.surface}}>取消</button>
+            <button className="tap" onClick={()=>{setSettings(s=>({...s,name:nameVal}));setNE(false);}}
+              style={{flex:2,padding:"10px",borderRadius:10,background:T.rose,fontSize:13,color:"#fff",fontWeight:500}}>儲存</button>
+          </div>
+        </div>
+      )}
+
+      {/* Display */}
+      <div style={{fontSize:11,fontWeight:500,color:th.ink4,letterSpacing:"1.2px",textTransform:"uppercase",marginBottom:8,marginTop:8}}>顯示設定</div>
+      <Row>
+        <Item label="深色模式" sub={settings.dark?"已開啟，省電護眼":"關閉"}
+          right={<Toggle on={settings.dark} onToggle={()=>setSettings(s=>({...s,dark:!s.dark}))}/>}
+        />
+      </Row>
+
+      {/* Data */}
+      <div style={{fontSize:11,fontWeight:500,color:th.ink4,letterSpacing:"1.2px",textTransform:"uppercase",marginBottom:8,marginTop:8}}>資料管理</div>
+      <Row>
+        <Item label="匯出備份" sub="將所有紀錄存成 JSON 檔案"
+          right={<button className="tap" onClick={()=>{const b=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`lumiere-${new Date().toISOString().slice(0,10)}.json`;a.click();}}
+            style={{padding:"5px 12px",borderRadius:20,fontSize:12,color:T.slate,border:`1.5px solid ${T.slate}`,fontWeight:400}}>匯出</button>}
+        />
+        <Item label="匯入備份" sub="從 JSON 檔案還原紀錄" last
+          right={
+            <label style={{padding:"5px 12px",borderRadius:20,fontSize:12,color:T.sage,border:`1.5px solid ${T.sage}`,fontWeight:400,cursor:"pointer"}}>
+              匯入
+              <input type="file" accept=".json" style={{display:"none"}} onChange={e=>{
+                const f=e.target.files?.[0];if(!f)return;
+                const r=new FileReader();
+                r.onload=ev=>{try{const imp=JSON.parse(ev.target.result);if(imp.movies&&imp.dramas){setData(imp);alert("✓ 匯入成功！");}else alert("格式不符");}catch{alert("讀取失敗");}};
+                r.readAsText(f);
+              }}/>
+            </label>
+          }
+        />
+      </Row>
+
+      {/* Stats summary */}
+      <div style={{fontSize:11,fontWeight:500,color:th.ink4,letterSpacing:"1.2px",textTransform:"uppercase",marginBottom:8,marginTop:8}}>紀錄總覽</div>
+      <Row>
+        {[["電影",data.movies.length,"部"],["戲劇",data.dramas.length,"部"],["展覽",data.exhibitions.length,"場"],["演唱會",data.concerts.length,"場"]].map(([label,n,unit],i,arr)=>(
+          <Item key={label} label={label} last={i===arr.length-1}
+            right={<span className="num" style={{fontSize:16,fontWeight:600,color:T.rose}}>{n}<span style={{fontSize:11,color:th.ink4,fontWeight:400,marginLeft:2}}>{unit}</span></span>}
+          />
+        ))}
+      </Row>
+
+      {/* App info */}
+      <div style={{textAlign:"center",padding:"24px 0 8px",color:th.ink4,fontSize:11}}>
+        <div style={{fontSize:16,marginBottom:4}}>✦</div>
+        <div style={{fontWeight:500,color:th.ink3}}>Lumière</div>
+        <div style={{marginTop:2}}>娛樂手札 · 所有資料僅存於本機</div>
+      </div>
+    </div>
+  );
+}
+
+/* ── BOTTOM NAV ────────────────────────────────────── */
+const NAVS=[
+  {k:"home",lb:"首頁",I:IH},
+  {k:"watchlist",lb:"片單",I:IFm},
+  {k:"exhibition",lb:"展覽",I:IGl},
+  {k:"concert",lb:"演唱會",I:IMu},
+  {k:"search",lb:"搜尋",I:ISr},
+  {k:"stats",lb:"統計",I:ISt},
+  {k:"settings",lb:"設定",I:ISettings},
+];
+
+function BNav({active,onNav,dark,th}){
+  const navBg=dark?"rgba(26,23,20,.97)":"rgba(248,246,242,.97)";
+  return(
+    <nav style={{position:"fixed",bottom:0,left:0,right:0,zIndex:100,maxWidth:640,margin:"0 auto",background:navBg,backdropFilter:"blur(20px)",borderTop:`1px solid ${th.line}`,display:"flex",justifyContent:"space-around",alignItems:"center",padding:"8px 0 max(10px,env(safe-area-inset-bottom))"}}>
+      {NAVS.map(({k,lb,I})=>{
+        const on=active===k;
+        return(
+          <button key={k} className="tap" onClick={()=>onNav(k)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:2,color:on?T.rose:th.ink4,padding:"2px 3px",transition:"color .15s"}}>
+            <div style={{width:32,height:24,borderRadius:12,background:on?T.roseBg:"transparent",display:"flex",alignItems:"center",justifyContent:"center",transition:"background .15s"}}><I s={17}/></div>
+            <span style={{fontSize:9,fontWeight:on?500:400,letterSpacing:".2px"}}>{lb}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+/* ── APP ───────────────────────────────────────────── */
+function App(){
+  const[page,setPage]=useState("home");
+  const[data,setData]=useState(INIT);
+  const[settings,setSettings]=useState({name:"",dark:false});
+  const th=getTheme(settings.dark);
+
+  // apply dark bg to body
+  useEffect(()=>{
+    document.body.style.background=th.bg;
+    document.body.style.color=th.ink;
+  },[th]);
+
+  // Pass th to Stats & other pages via context-like prop threading
+  return(
+    <div style={{background:th.bg,minHeight:"100vh",maxWidth:640,margin:"0 auto",paddingBottom:84,transition:"background .3s"}}>
+      {page==="home"&&<Home data={data} setData={setData} onNav={setPage} settings={settings} th={th}/>}
+      {page==="watchlist"&&<Watchlist data={data} setData={setData} th={th}/>}
+      {page==="exhibition"&&<Exhibition data={data} setData={setData} th={th}/>}
+      {page==="concert"&&<Concert data={data} setData={setData} th={th}/>}
+      {page==="search"&&<Search data={data} th={th}/>}
+      {page==="stats"&&<Stats data={data} th={th}/>}
+      {page==="settings"&&<SettingsPage settings={settings} setSettings={setSettings} data={data} setData={setData} th={th}/>}
+      <BNav active={page} onNav={setPage} dark={settings.dark} th={th}/>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
